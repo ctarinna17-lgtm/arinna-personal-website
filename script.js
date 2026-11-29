@@ -1,6 +1,5 @@
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
-
 import {
     getFirestore,
     collection,
@@ -10,7 +9,6 @@ import {
     setDoc,
     serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
-
 import {
     getAuth,
     signInAnonymously
