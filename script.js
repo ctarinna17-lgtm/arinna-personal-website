@@ -6,9 +6,9 @@ import {
     addDoc,
     onSnapshot,
     updateDoc,
-    deleteDoc,
     doc,
-    serverTimestamp
+    serverTimestamp,
+    increment
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
 // FIREBASE CONFIGURATION
@@ -29,15 +29,8 @@ const db = getFirestore(app);
 const commentForm = document.getElementById("commentForm");
 const commentsList = document.getElementById("commentsList");
 
-const ownerLogin = document.getElementById("ownerLogin");
-const ownerLogout = document.getElementById("ownerLogout");
-const ownerStatus = document.getElementById("ownerStatus");
-
-let comments = [];
-let ownerMode = false;
-
 // DISPLAY COMMENTS
-function displayComments() {
+function displayComments(comments) {
 
     if (!commentsList) return;
 
@@ -58,7 +51,7 @@ function displayComments() {
         const card = document.createElement("div");
         card.className = "comment-card";
 
-        // Comment header
+        // COMMENT HEADER
         const header = document.createElement("div");
         header.className = "comment-header";
 
@@ -68,16 +61,22 @@ function displayComments() {
 
         const date = document.createElement("span");
         date.className = "comment-date";
-        date.textContent = comment.date || "";
+
+        if (comment.createdAt) {
+            date.textContent = comment.createdAt.toDate()
+                .toLocaleDateString();
+        } else {
+            date.textContent = "";
+        }
 
         header.append(name, date);
 
-        // Comment message
+        // COMMENT MESSAGE
         const message = document.createElement("p");
         message.className = "comment-message";
         message.textContent = comment.message;
 
-        // Reaction buttons
+        // REACTION BUTTONS
         const actions = document.createElement("div");
         actions.className = "comment-actions";
 
@@ -88,35 +87,31 @@ function displayComments() {
             button.type = "button";
 
             const count = comment.reactions?.[emoji] || 0;
+
             button.textContent = emoji + " " + count;
 
             button.addEventListener("click", async function() {
 
-                const currentReactions = comment.reactions || {};
-                const currentMine = comment.myReactions || [];
-
-                const active = currentMine.includes(emoji);
-
-                const newReactions = {
-                    ...currentReactions,
-                    [emoji]: Math.max(
-                        0,
-                        (currentReactions[emoji] || 0) + (active ? -1 : 1)
-                    )
-                };
-
-                const newMine = active
-                    ? currentMine.filter(item => item !== emoji)
-                    : [...currentMine, emoji];
+                button.disabled = true;
 
                 try {
-                    await updateDoc(doc(db, "comments", comment.id), {
-                        reactions: newReactions,
-                        myReactions: newMine
-                    });
+
+                    await updateDoc(
+                        doc(db, "comment", comment.id),
+                        {
+                            [`reactions.${emoji}`]: increment(1)
+                        }
+                    );
+
                 } catch (error) {
+
                     console.error("Reaction error:", error);
                     alert("Unable to update reaction.");
+
+                } finally {
+
+                    button.disabled = false;
+
                 }
 
             });
@@ -125,36 +120,43 @@ function displayComments() {
 
         });
 
-        // Like button
+        // LIKE BUTTON
         const likeButton = document.createElement("button");
         likeButton.className = "reaction-btn";
         likeButton.type = "button";
 
         likeButton.textContent =
-            (comment.liked ? "❤️ Liked " : "🤍 Like ") +
-            (comment.likes || 0);
+            "❤️ Like " + (comment.likes || 0);
 
         likeButton.addEventListener("click", async function() {
 
-            const newLiked = !comment.liked;
+            likeButton.disabled = true;
 
             try {
-                await updateDoc(doc(db, "comments", comment.id), {
-                    liked: newLiked,
-                    likes: Math.max(
-                        0,
-                        (comment.likes || 0) + (newLiked ? 1 : -1)
-                    )
-                });
+
+                await updateDoc(
+                    doc(db, "comment", comment.id),
+                    {
+                        likes: increment(1)
+                    }
+                );
+
             } catch (error) {
+
                 console.error("Like error:", error);
                 alert("Unable to update like.");
+
+            } finally {
+
+                likeButton.disabled = false;
+
             }
 
         });
 
         actions.appendChild(likeButton);
 
+        // ADD ELEMENTS TO COMMENT CARD
         card.append(header, message, actions);
         commentsList.appendChild(card);
 
@@ -165,27 +167,42 @@ function displayComments() {
 // LISTEN FOR COMMENTS FROM FIREBASE
 if (commentsList) {
 
-    onSnapshot(collection(db, "comments"), function(snapshot) {
+    onSnapshot(
+        collection(db, "comment"),
 
-        comments = snapshot.docs.map(function(document) {
-            return {
-                id: document.id,
-                ...document.data()
-            };
-        });
+        function(snapshot) {
 
-        comments.sort(function(a, b) {
-            const timeA = a.createdAt?.toMillis() || 0;
-            const timeB = b.createdAt?.toMillis() || 0;
-            return timeB - timeA;
-        });
+            const comments = snapshot.docs.map(function(document) {
 
-        displayComments();
+                return {
+                    id: document.id,
+                    ...document.data()
+                };
 
-    }, function(error) {
-        console.error("Error loading comments:", error);
-        commentsList.textContent = "Unable to load comments.";
-    });
+            });
+
+            comments.sort(function(a, b) {
+
+                const timeA = a.createdAt?.toMillis() || 0;
+                const timeB = b.createdAt?.toMillis() || 0;
+
+                return timeB - timeA;
+
+            });
+
+            displayComments(comments);
+
+        },
+
+        function(error) {
+
+            console.error("Error loading comments:", error);
+
+            commentsList.textContent =
+                "Unable to load comments. Please try again.";
+
+        }
+    );
 
 }
 
@@ -197,18 +214,23 @@ if (commentForm) {
         event.preventDefault();
 
         const name = document.getElementById("name").value.trim();
+
+        const emailField = document.getElementById("email");
+        const email = emailField ? emailField.value.trim() : "";
+
         const message = document.getElementById("message").value.trim();
 
-        if (!name || !message) return;
+        if (!name || !message) {
+            return;
+        }
 
         const newComment = {
 
             name: name,
+            email: email,
             message: message,
-            date: new Date().toLocaleDateString(),
 
             likes: 0,
-            liked: false,
 
             reactions: {
                 "❤️": 0,
@@ -217,74 +239,38 @@ if (commentForm) {
                 "😍": 0
             },
 
-            myReactions: [],
             createdAt: serverTimestamp()
 
         };
 
         try {
 
-            await addDoc(collection(db, "comments"), newComment);
+            await addDoc(
+                collection(db, "comment"),
+                newComment
+            );
 
             commentForm.reset();
 
-            document.getElementById("form-response").textContent =
-                "Your comment has been posted successfully! 💜";
+            const response = document.getElementById("form-response");
+
+            if (response) {
+                response.textContent =
+                    "Your comment has been posted successfully! 💜";
+            }
 
         } catch (error) {
 
             console.error("Error submitting comment:", error);
 
-            document.getElementById("form-response").textContent =
-                "Unable to post your comment. Please try again.";
+            const response = document.getElementById("form-response");
+
+            if (response) {
+                response.textContent =
+                    "Unable to post your comment. Please try again.";
+            }
 
         }
-
-    });
-
-}
-
-// OWNER LOGIN
-if (ownerLogin) {
-
-    ownerLogin.addEventListener("click", function() {
-
-        const password = prompt("Enter owner password:");
-
-        if (password === "A#2003") {
-
-            ownerMode = true;
-
-            ownerLogin.hidden = true;
-            ownerLogout.hidden = false;
-
-            ownerStatus.textContent = "Owner mode active";
-
-            displayComments();
-
-        } else if (password !== null) {
-
-            alert("Incorrect password!");
-
-        }
-
-    });
-
-}
-
-// OWNER LOGOUT
-if (ownerLogout) {
-
-    ownerLogout.addEventListener("click", function() {
-
-        ownerMode = false;
-
-        ownerLogin.hidden = false;
-        ownerLogout.hidden = true;
-
-        ownerStatus.textContent = "";
-
-        displayComments();
 
     });
 
