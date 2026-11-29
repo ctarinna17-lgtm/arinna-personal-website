@@ -925,36 +925,24 @@ html, body {
     font-size: 16px;
 }
 
-/* MOBILE VIDEO HORIZONTAL SCROLL */
-@media screen and (max-width: 700px) {
 
-    .video-page {
-        width: 100%;
-        margin: 25px 0;
-        padding: 0 15px;
-    }
+/* MOBILE RESPONSIVE */
+@media (max-width: 700px) {
 
     .video-container {
         display: flex;
-        flex-direction: row;
-        flex-wrap: nowrap;
-        overflow-x: auto;
-        overflow-y: hidden;
-        gap: 15px;
-        width: 100%;
-        margin: 25px 0;
-        padding: 0 0 15px;
-        scroll-snap-type: x mandatory;
-        -webkit-overflow-scrolling: touch;
+        flex-direction: column;
+        width: 90%;
+        max-width: 100%;
+        margin: 25px auto;
+        gap: 20px;
     }
 
     .video-card {
-        flex: 0 0 85%;
-        width: 85%;
-        min-width: 85%;
-        max-width: 85%;
+        width: 100%;
+        min-width: 0;
         padding: 12px;
-        scroll-snap-align: start;
+        box-sizing: border-box;
     }
 
     .video-box {
@@ -969,18 +957,23 @@ html, body {
     }
 
     .video-description h2 {
-        font-size: 16px;
+        font-size: 17px;
     }
 
     .video-description p {
-        font-size: 12px;
-        line-height: 1.5;
+        font-size: 13px;
+        line-height: 1.6;
     }
 
     .page-heading h1 {
-        font-size: 25px;
+        font-size: 27px;
+    }
+
+    .page-heading > p {
+        font-size: 14px;
     }
 }
+
 
 /* COMMENTS PAGE */
 .comments-page {
